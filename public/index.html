@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>Claude Board</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-hover: #1c2128;
+      --border: #21262d;
+      --text: #e6edf3;
+      --muted: #7d8590;
+      --green: #3fb950;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+      backdrop-filter: blur(8px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #58a6ff 0%, #bc8cff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: #0d1117;
+      flex-shrink: 0;
+    }
+
+    .logo-text h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.2;
+    }
+
+    .logo-text p {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-top: 1px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.75rem;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .status-pill strong {
+      color: var(--green);
+    }
+
+    .btn-refresh {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: background 0.15s, border-color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-refresh:hover { background: var(--surface-hover); border-color: #444c56; }
+    .btn-refresh.spinning .icon { display: inline-block; animation: spin 0.8s linear infinite; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Main ────────────────────────────────────────────── */
+    main {
+      flex: 1;
+      padding: 2rem;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 1rem;
+    }
+
+    /* ── Cards ───────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem 1.4rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--accent);
+      border-radius: 3px 0 0 3px;
+    }
+
+    .card:hover {
+      border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .card-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+
+    .card-icon {
+      font-size: 1.6rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .card-name {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-type {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #444c56;
+      transition: background 0.3s, box-shadow 0.3s;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .status-dot.live {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .status-dot.live::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 1px solid var(--green);
+      opacity: 0;
+      animation: ripple 2.5s ease-out infinite;
+    }
+
+    .status-dot.dead {
+      background: var(--red);
+    }
+
+    .status-dot.static {
+      background: var(--purple);
+      box-shadow: 0 0 6px var(--purple);
+    }
+
+    @keyframes ripple {
+      0% { transform: scale(1); opacity: 0.5; }
+      100% { transform: scale(2.5); opacity: 0; }
+    }
+
+    .status-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .status-label.live { color: var(--green); }
+    .status-label.dead { color: var(--red); }
+    .status-label.static { color: var(--purple); }
+
+    .card-desc {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .tag {
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 0.18rem 0.55rem;
+      border-radius: 100px;
+      background: rgba(88, 166, 255, 0.07);
+      border: 1px solid rgba(88, 166, 255, 0.18);
+      color: var(--blue);
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: auto;
+    }
+
+    .port-badge {
+      font-size: 0.72rem;
+      font-family: 'Consolas', 'SF Mono', monospace;
+      color: var(--muted);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .action-btn {
+      padding: 0.38rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .btn-open {
+      background: rgba(63, 185, 80, 0.08);
+      border-color: rgba(63, 185, 80, 0.25);
+      color: var(--green);
+    }
+    .btn-open:hover { background: rgba(63, 185, 80, 0.18); }
+
+    .btn-start {
+      background: rgba(88, 166, 255, 0.08);
+      border-color: rgba(88, 166, 255, 0.25);
+      color: var(--blue);
+    }
+    .btn-start:hover { background: rgba(88, 166, 255, 0.18); }
+
+    .btn-stop {
+      background: rgba(248, 81, 73, 0.08);
+      border-color: rgba(248, 81, 73, 0.25);
+      color: var(--red);
+    }
+    .btn-stop:hover { background: rgba(248, 81, 73, 0.18); }
+
+    .btn-sync {
+      background: rgba(46, 204, 113, 0.08);
+      border-color: rgba(46, 204, 113, 0.25);
+      color: #2ecc71;
+    }
+    .btn-sync:hover { background: rgba(46, 204, 113, 0.18); }
+
+    /* ── Sync Modal ──────────────────────────────────────────── */
+    .sync-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .sync-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 580px;
+      max-width: 95vw;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    }
+
+    .sync-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sync-panel-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .sync-close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.3rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .sync-close-btn:hover { color: var(--text); }
+
+    /* idle */
+    .sync-body { padding: 20px; flex: 1; overflow-y: auto; }
+
+    .sync-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .sync-error-msg {
+      background: rgba(248,81,73,0.1);
+      border: 1px solid rgba(248,81,73,0.3);
+      color: var(--red);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      margin-bottom: 14px;
+    }
+
+    .sync-bank-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .sync-bank-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 18px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--text);
+    }
+    .sync-bank-btn:hover {
+      border-color: #2ecc71;
+      background: rgba(46,204,113,0.06);
+    }
+    .sync-bank-icon { font-size: 1.8rem; }
+    .sync-bank-name { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+    .sync-bank-sub { font-size: 0.72rem; color: var(--muted); }
+
+    /* running */
+    .sync-status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sync-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .sync-dot.running { background: var(--green); animation: pulse 1.4s ease-in-out infinite; box-shadow: 0 0 5px var(--green); }
+    .sync-dot.done-ok { background: var(--green); box-shadow: 0 0 5px var(--green); }
+    .sync-dot.done-err { background: var(--red); box-shadow: 0 0 5px var(--red); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    .sync-status-text { font-size: 0.82rem; color: var(--text); }
+
+    .sync-signal-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 20px;
+      background: rgba(255,200,0,0.06);
+      border-bottom: 1px solid rgba(255,200,0,0.18);
+      flex-shrink: 0;
+    }
+
+    .sync-signal-info { flex: 1; }
+    .sync-signal-title { font-size: 0.8rem; font-weight: 600; color: var(--text); }
+    .sync-signal-desc { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+
+    .sync-continue-btn {
+      padding: 6px 14px;
+      background: rgba(88,166,255,0.12);
+      border: 1px solid rgba(88,166,255,0.3);
+      color: var(--blue);
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .sync-continue-btn:hover { background: rgba(88,166,255,0.22); }
+
+    .sync-log-wrap {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 180px;
+      background: #0d1117;
+      padding: 10px 14px;
+    }
+
+    .sync-log-wrap pre {
+      margin: 0;
+      font-family: 'Consolas', 'SF Mono', monospace;
+      font-size: 0.72rem;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .sync-log-wrap pre .log-stderr { color: #f48771; }
+    .sync-log-wrap pre .log-meta { color: #79c0ff; font-style: italic; }
+
+    .sync-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sync-action-btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .sync-action-btn.cancel { color: var(--red); border-color: rgba(248,81,73,0.3); background: rgba(248,81,73,0.06); }
+    .sync-action-btn.cancel:hover { background: rgba(248,81,73,0.14); }
+    .sync-action-btn.again { color: var(--blue); border-color: rgba(88,166,255,0.3); background: rgba(88,166,255,0.06); }
+    .sync-action-btn.again:hover { background: rgba(88,166,255,0.14); }
+    .sync-action-btn.close { color: var(--text); background: rgba(255,255,255,0.05); }
+    .sync-action-btn.close:hover { background: rgba(255,255,255,0.1); }
+
+    /* ── Skeleton ─────────────────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface) 25%, var(--surface-hover) 50%, var(--surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    .skeleton-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    /* ── Footer ─────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 0.9rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">CB</div>
+    <div class="logo-text">
+      <h1>Claude Board</h1>
+      <p id="subtitle">Loading projects…</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <div class="status-pill">
+      <div class="dot"></div>
+      <strong id="running-count">0</strong>&nbsp;running
+    </div>
+    <button class="btn-refresh" id="refresh-btn" onclick="refresh()">
+      <span class="icon">↻</span> Refresh
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="section-label" id="section-label"></div>
+  <div class="grid" id="grid">
+    <!-- skeleton cards while loading -->
+    ${Array(6).fill(0).map(() => `
+      <div class="skeleton-card">
+        <div style="height:20px;width:60%" class="skeleton"></div>
+        <div style="height:14px;width:90%" class="skeleton"></div>
+        <div style="height:14px;width:75%" class="skeleton"></div>
+        <div style="height:28px;width:40%;margin-top:auto" class="skeleton"></div>
+      </div>`).join('')}
+  </div>
+</main>
+
+<footer>
+  <span>Auto-refreshes every 15s</span>
+  <span id="last-updated"></span>
+</footer>
+
+<!-- Sync modal -->
+<div id="sync-modal" style="display:none">
+  <div class="sync-overlay" onclick="if(event.target===this)closeSyncModal()">
+    <div class="sync-panel" onclick="event.stopPropagation()">
+      <div class="sync-panel-header">
+        <span class="sync-panel-title">⬇ Sync Transactions</span>
+        <button class="sync-close-btn" onclick="closeSyncModal()">×</button>
+      </div>
+
+      <!-- Idle: pick a bank -->
+      <div id="sync-idle-view" class="sync-body">
+        <p class="sync-desc">Opens a browser window. Log in and complete 2FA, then click <strong style="color:var(--text)">Continue</strong> here — the script handles the rest.</p>
+        <div id="sync-error-msg" class="sync-error-msg" style="display:none"></div>
+        <div class="sync-bank-grid">
+          <button class="sync-bank-btn" onclick="startSyncBank('wellsfargo')">
+            <span class="sync-bank-icon">🏦</span>
+            <span class="sync-bank-name">Wells Fargo</span>
+            <span class="sync-bank-sub">Checking account</span>
+          </button>
+          <button class="sync-bank-btn" onclick="startSyncBank('bankofamerica')">
+            <span class="sync-bank-icon">🏦</span>
+            <span class="sync-bank-name">Bank of America</span>
+            <span class="sync-bank-sub">Credit card statements</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Running / Done -->
+      <div id="sync-run-view" style="display:none;flex-direction:column;flex:1;min-height:0">
+        <div class="sync-status-bar">
+          <div id="sync-dot" class="sync-dot running"></div>
+          <span id="sync-status-text" class="sync-status-text">Syncing…</span>
+        </div>
+        <div id="sync-signal-bar" class="sync-signal-bar" style="display:none">
+          <span style="font-size:1.2rem">🔐</span>
+          <div class="sync-signal-info">
+            <div class="sync-signal-title">Action required</div>
+            <div class="sync-signal-desc">Log in and complete 2FA in the browser, then click Continue.</div>
+          </div>
+          <button class="sync-continue-btn" onclick="sendSyncSignal()">Continue</button>
+        </div>
+        <div class="sync-log-wrap">
+          <pre id="sync-log-pre"></pre>
+        </div>
+        <div class="sync-footer">
+          <button id="sync-cancel-btn" class="sync-action-btn cancel" onclick="cancelSyncRun()">Cancel</button>
+          <button id="sync-again-btn" class="sync-action-btn again" style="display:none" onclick="resetSyncToIdle()">Sync Another</button>
+          <button class="sync-action-btn close" onclick="closeSyncModal()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let projects = [];
+  let statuses = {};
+
+  // ── Fetch ─────────────────────────────────────────────────
+
+  async function loadProjects() {
+    const res = await fetch('/api/projects');
+    projects = await res.json();
+  }
+
+  async function loadStatus(id) {
+    try {
+      const res = await fetch(`/api/projects/${id}/status`);
+      return await res.json();
+    } catch {
+      return { running: false };
+    }
+  }
+
+  async function loadAllStatuses() {
+    const results = await Promise.all(projects.map(p => loadStatus(p.id)));
+    projects.forEach((p, i) => { statuses[p.id] = results[i]; });
+
+    const running = results.filter(s => s.running && !s.static).length;
+    document.getElementById('running-count').textContent = running;
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+  }
+
+  // ── Render ────────────────────────────────────────────────
+
+  function renderGrid() {
+    const total = projects.length;
+    document.getElementById('subtitle').textContent = `${total} projects`;
+    document.getElementById('section-label').textContent = `${total} projects`;
+
+    document.getElementById('grid').innerHTML = projects.map(p => {
+      const s = statuses[p.id] || {};
+      const isStatic = !!s.static;
+      const running = !!s.running;
+
+      // Status label + dot class
+      let dotClass = 'dead', label = 'Offline';
+      if (isStatic) { dotClass = 'static'; label = 'Static'; }
+      else if (running) { dotClass = 'live'; label = 'Online'; }
+
+      // Port badge text
+      const portText = p.port ? `:${p.port}` : 'static';
+
+      // Actions
+      let actions = '';
+      if (isStatic) {
+        actions = `<a href="${p.url}" target="_blank" class="action-btn btn-open">↗ Open</a>`;
+      } else if (p.hasServer) {
+        if (running) {
+          actions = `<a href="${p.url}" target="_blank" class="action-btn btn-open">↗ Open</a>`;
+          if (p.syncApi) {
+            actions += `<button class="action-btn btn-sync" onclick="openSyncModal('${p.syncApi}')">⬇ Sync</button>`;
+          }
+          if (s.managed) {
+            actions += `<button class="action-btn btn-stop" onclick="stop('${p.id}', this)">■ Stop</button>`;
+          }
+        } else {
+          actions = `<button class="action-btn btn-start" onclick="start('${p.id}', this)">▶ Start</button>`;
+        }
+      }
+
+      return `
+        <div class="card" style="--accent:${p.color}">
+          <div class="card-top">
+            <div class="card-identity">
+              <span class="card-icon">${p.icon}</span>
+              <div>
+                <div class="card-name">${p.name}</div>
+                <div class="card-type">${p.type}</div>
+              </div>
+            </div>
+            <div class="status-indicator">
+              <div class="status-dot ${dotClass}"></div>
+              <span class="status-label ${dotClass}">${label}</span>
+            </div>
+          </div>
+
+          <p class="card-desc">${p.description}</p>
+
+          <div class="tags">
+            ${p.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+          </div>
+
+          <div class="card-footer">
+            <span class="port-badge">${portText}</span>
+            <div class="actions">${actions}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Actions ───────────────────────────────────────────────
+
+  async function start(id, btn) {
+    btn.disabled = true;
+    btn.textContent = '… Starting';
+    try {
+      await fetch(`/api/projects/${id}/start`, { method: 'POST' });
+      setTimeout(refresh, 2500);
+    } catch {
+      btn.disabled = false;
+      btn.textContent = '▶ Start';
+    }
+  }
+
+  async function stop(id, btn) {
+    btn.disabled = true;
+    btn.textContent = '… Stopping';
+    try {
+      await fetch(`/api/projects/${id}/stop`, { method: 'POST' });
+      setTimeout(refresh, 1200);
+    } catch {
+      btn.disabled = false;
+      btn.textContent = '■ Stop';
+    }
+  }
+
+  async function refresh() {
+    const btn = document.getElementById('refresh-btn');
+    btn.classList.add('spinning');
+    await loadAllStatuses();
+    renderGrid();
+    btn.classList.remove('spinning');
+  }
+
+  // ── Init ──────────────────────────────────────────────────
+
+  async function init() {
+    await loadProjects();
+    await loadAllStatuses();
+    renderGrid();
+  }
+
+  init();
+  setInterval(refresh, 15_000);
+
+  // ── Sync Modal ────────────────────────────────────────────
+
+  let _syncApi = null;
+  let _syncEs = null;
+  let _syncBank = null;
+
+  const BANK_LABELS = { wellsfargo: 'Wells Fargo', bankofamerica: 'Bank of America' };
+
+  function openSyncModal(apiBase) {
+    _syncApi = apiBase;
+    document.getElementById('sync-modal').style.display = 'block';
+
+    // Check if a sync is already in progress
+    fetch(`${apiBase}/status`)
+      .then(r => r.json())
+      .then(s => {
+        if (s.running || (s.done && s.logCount > 0)) {
+          _syncBank = s.bank;
+          _showSyncRunView(s.bank, s.waitingForSignal || false, s.done, s.exitCode);
+          _connectSyncStream();
+        } else {
+          _showSyncIdleView();
+        }
+      })
+      .catch(() => _showSyncIdleView());
+  }
+
+  function closeSyncModal() {
+    document.getElementById('sync-modal').style.display = 'none';
+    // Keep stream alive if sync is still running (runs in background)
+  }
+
+  function resetSyncToIdle() {
+    if (_syncEs) { _syncEs.close(); _syncEs = null; }
+    _showSyncIdleView();
+  }
+
+  function _showSyncIdleView() {
+    document.getElementById('sync-idle-view').style.display = 'block';
+    document.getElementById('sync-run-view').style.display = 'none';
+    document.getElementById('sync-error-msg').style.display = 'none';
+  }
+
+  function _showSyncRunView(bank, waiting, done, exitCode) {
+    document.getElementById('sync-idle-view').style.display = 'none';
+    const rv = document.getElementById('sync-run-view');
+    rv.style.display = 'flex';
+
+    const label = BANK_LABELS[bank] || bank;
+    const dotEl = document.getElementById('sync-dot');
+    const textEl = document.getElementById('sync-status-text');
+
+    if (done) {
+      dotEl.className = `sync-dot ${exitCode === 0 ? 'done-ok' : 'done-err'}`;
+      textEl.textContent = exitCode === 0 ? `${label} sync complete` : `${label} sync failed`;
+      document.getElementById('sync-cancel-btn').style.display = 'none';
+      document.getElementById('sync-again-btn').style.display = 'inline-block';
+    } else {
+      dotEl.className = 'sync-dot running';
+      textEl.textContent = `Syncing ${label}…`;
+      document.getElementById('sync-cancel-btn').style.display = 'inline-block';
+      document.getElementById('sync-again-btn').style.display = 'none';
+    }
+
+    document.getElementById('sync-signal-bar').style.display = waiting ? 'flex' : 'none';
+  }
+
+  async function startSyncBank(bank) {
+    _syncBank = bank;
+    document.getElementById('sync-log-pre').innerHTML = '';
+    document.getElementById('sync-error-msg').style.display = 'none';
+
+    try {
+      const res = await fetch(`${_syncApi}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bank }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const errEl = document.getElementById('sync-error-msg');
+        errEl.textContent = data.error || 'Failed to start sync.';
+        errEl.style.display = 'block';
+        return;
+      }
+    } catch {
+      const errEl = document.getElementById('sync-error-msg');
+      errEl.textContent = 'Could not reach Finance-View backend (is it running?).';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    _showSyncRunView(bank, false, false, null);
+    _connectSyncStream();
+  }
+
+  function _connectSyncStream() {
+    if (_syncEs) { _syncEs.close(); }
+    _syncEs = new EventSource(`${_syncApi}/stream`);
+    const pre = document.getElementById('sync-log-pre');
+    const wrap = pre.parentElement;
+
+    _syncEs.addEventListener('log', (e) => {
+      const { line } = JSON.parse(e.data);
+      const span = document.createElement('span');
+      span.textContent = line + '\n';
+      if (line.startsWith('[stderr]')) span.className = 'log-stderr';
+      else if (line.startsWith('---')) span.className = 'log-meta';
+      pre.appendChild(span);
+      wrap.scrollTop = wrap.scrollHeight;
+    });
+
+    _syncEs.addEventListener('waiting', () => {
+      document.getElementById('sync-signal-bar').style.display = 'flex';
+    });
+
+    _syncEs.addEventListener('resumed', () => {
+      document.getElementById('sync-signal-bar').style.display = 'none';
+    });
+
+    _syncEs.addEventListener('done', (e) => {
+      const { exitCode } = JSON.parse(e.data);
+      _showSyncRunView(_syncBank, false, true, exitCode);
+      _syncEs.close();
+      _syncEs = null;
+    });
+  }
+
+  async function sendSyncSignal() {
+    document.getElementById('sync-signal-bar').style.display = 'none';
+    await fetch(`${_syncApi}/signal`, { method: 'POST' }).catch(() => {});
+  }
+
+  async function cancelSyncRun() {
+    await fetch(`${_syncApi}/cancel`, { method: 'POST' }).catch(() => {});
+    if (_syncEs) { _syncEs.close(); _syncEs = null; }
+    document.getElementById('sync-log-pre').innerHTML = '';
+    _showSyncIdleView();
+  }
+</script>
+</body>
+</html>
